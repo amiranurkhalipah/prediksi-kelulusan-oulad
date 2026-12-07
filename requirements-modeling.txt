@@ -1,0 +1,24 @@
+# Lingkungan untuk notebook modeling (00–05). Versi dikunci sama dengan model yang sekarang dipakai aplikasi.
+# Python: 3.14 (aplikasi memakai image python:3.14-slim).
+#   python3.14 -m venv .venv && .venv/bin/pip install -r tugas_besar_final/requirements-modeling.txt
+
+# --- WAJIB sama persis: menentukan apakah file .sav bisa dimuat aplikasi ---
+scikit-learn==1.9.1
+numpy==2.5.5
+scipy==1.18.1
+pandas==3.1.2
+joblib==1.6.0
+catboost==1.2.10
+
+# --- algoritma lain di notebook 01; jika dipakai untuk model akhir, versi ini juga harus ditambahkan
+#     ke perdiksi-kelulusan-dengan-data-lms-fastapi/requirements.txt lalu model-service di-build ulang ---
+lightgbm==4.7.0
+xgboost==3.4.1
+
+# --- seleksi fitur (Fisher Score, ReliefF, Trace Ratio, MRMR, JMI, CMIM, dll.) ---
+skfeature-chappers==1.2.1
+
+# --- notebook & grafik (tidak memengaruhi file model) ---
+matplotlib==3.11.2
+seaborn==0.13.2
+ipykernel==7.4.0
