@@ -1,0 +1,62 @@
+Random Forest untuk prediksi kelulusan mata kuliah
+
+Data OULAD hari ke-120 · 24777 baris · 22849 mahasiswa
+Target 0 = tidak lulus (Fail/Withdrawn), 1 = lulus (Pass/Distinction).
+Kolom final_result dan id_student dikeluarkan dari fitur.
+Pengembangan 19822 baris, 18277 mahasiswa.
+Uji terpisah 4955 baris, 4572 mahasiswa.
+Pembagian data memakai kelompok ID mahasiswa dengan stratifikasi kelas.
+Validasi pada data pengembangan memakai 5 fold × 3 ulangan.
+Peringkat fitur dihitung dengan Random Forest pada bagian latih setiap fold.
+Bobot kategori hasil one-hot dijumlahkan kembali per fitur asal.
+
+Rata-rata validasi silang (%)
+  Fitur  Min daun  Akurasi  Balanced acc ± SD  Recall risiko  ROC-AUC
+     12         2    82.53     79.97 ± 0.61           69.39    88.60
+     12         6    82.31     80.42 ± 0.51           72.63    88.94
+     20         2    82.73     80.19 ± 0.51           69.67    88.98
+     20         6    82.63     80.79 ± 0.52           73.18    89.24
+     46         2    82.96     80.41 ± 0.57           69.88    89.32
+     46         6    82.65     80.79 ± 0.57           73.10    89.40
+
+Model terpilih memakai 12 fitur, 120 pohon, dan min_samples_leaf=6.
+Pemilihan mengutamakan model dengan fitur paling sedikit dalam selisih
+0.5 poin persentase dari balanced accuracy CV tertinggi.
+
+Hasil pada data uji terpisah (%)
+  Metrik               Random Forest  Baseline kelas mayoritas
+  balanced_accuracy            80.22                   50.00
+  akurasi                      82.12                   62.10
+  precision_risiko             78.74                    0.00
+  recall_risiko                72.36                    0.00
+  f1_risiko                    75.42                    0.00
+  roc_auc                      88.30                   50.00
+
+Confusion matrix Random Forest
+                      Prediksi tidak lulus   Prediksi lulus
+  Aktual tidak lulus                  1359             519
+  Aktual lulus                         367            2710
+
+Input model sesuai urutan kolom berikut
+  rasio_pengumpulan_tugas: angka
+  klik_hari_91_120: angka
+  nilai_tugas_terbobot: angka
+  rata_rata_nilai_tugas: angka
+  hari_terakhir_aktif: angka
+  klik_hari_61_90: angka
+  hari_aktif: angka
+  rata_rata_keterlambatan: angka
+  jumlah_tugas_dikumpulkan: angka
+  total_klik: angka
+  klik_hari_31_60: angka
+  klik_forumng: angka
+
+Berkas random_forest.sav berisi pipeline scikit-learn dengan preprocessing terpasang.
+Muat dengan joblib.load, lalu berikan DataFrame berisi kolom input di atas.
+Kolom probabilitas untuk risiko tidak lulus mengikuti kelas 0 pada model.classes_.
+Model dilatih pada data pengembangan dan disimpan setelah dievaluasi pada data uji.
+Evaluasi ini mengukur generalisasi ke mahasiswa lain dalam dataset yang sama.
+
+Versi scikit-learn 1.9.1, pandas 3.1.2, NumPy 2.5.5, joblib 1.6.0.
+Jalankan ulang dari folder induk dengan python3.14 "Random Forest/latih_random_forest.py".
+Gunakan versi paket pemodelan di requirements-modeling.txt.
