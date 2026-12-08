@@ -33,8 +33,21 @@ POHON_AWAL = 120
 DAUN_AWAL = 6
 KANDIDAT_POHON = (80, POHON_AWAL, 160)
 KANDIDAT_DAUN = (2, DAUN_AWAL)
-TOLERANSI_BALANCED_ACCURACY = 0.005
 FITUR_KATEGORIKAL = ("code_module", "code_presentation", "gender", "disabilitas")
+FITUR_APLIKASI = (
+    "nilai_tugas_terbobot",
+    "klik_hari_91_120",
+    "rasio_pengumpulan_tugas",
+    "hari_terakhir_aktif",
+    "rata_rata_nilai_tugas",
+    "jumlah_tugas_dikumpulkan",
+    "hari_aktif",
+    "total_klik",
+    "pendidikan_terakhir",
+    "klik_homepage",
+    "klik_hari_61_90",
+    "klik_forumng",
+)
 LABEL = {0: "tidak_lulus", 1: "lulus"}
 DESKRIPSI = {
     "code_module": "Kode mata kuliah OULAD.",
@@ -136,7 +149,7 @@ def buat_split(x, y, grup, seed):
 
 
 def siapkan_data(data):
-    wajib = {"id_student", "lulus", "final_result", *FITUR_KATEGORIKAL}
+    wajib = {"id_student", "lulus", "final_result", *FITUR_KATEGORIKAL, *FITUR_APLIKASI}
     kurang = sorted(wajib.difference(data.columns))
     if kurang:
         raise ValueError(f"Kolom yang belum ada dalam CSV: {', '.join(kurang)}")
@@ -161,34 +174,28 @@ def ukur_fit(x, y, latih, validasi, fitur, pohon, daun):
 
 def validasi_jumlah_fitur(x, y, lipatan):
     ukuran = sorted({8, 10, 12, 20, x.shape[1]}.intersection(range(1, x.shape[1] + 1)))
-    hasil, peringkat = [], []
+    hasil = []
     for fold, (latih, validasi) in enumerate(lipatan, start=1):
         model, semua = ukur_fit(x, y, latih, validasi, list(x.columns), POHON_AWAL, DAUN_AWAL)
         urutan = list(kepentingan_fitur(model).index)
-        peringkat.append(urutan)
         for jumlah in ukuran:
             if jumlah == x.shape[1]:
                 metrik = semua
             else:
                 _, metrik = ukur_fit(x, y, latih, validasi, urutan[:jumlah], POHON_AWAL, DAUN_AWAL)
             hasil.append(dict(metrik, fitur=jumlah, fold=fold))
-        print(f"Seleksi jumlah fitur · fold {fold}/{len(lipatan)}", flush=True)
-    return pd.DataFrame(hasil), peringkat
+        print(f"Perbandingan jumlah fitur · fold {fold}/{len(lipatan)}", flush=True)
+    return pd.DataFrame(hasil)
 
 
-def validasi_parameter(x, y, lipatan, peringkat, jumlah, cv_fitur):
-    hasil = cv_fitur.loc[cv_fitur["fitur"] == jumlah].assign(
-        n_estimators=POHON_AWAL, min_samples_leaf=DAUN_AWAL,
-    ).to_dict("records")
-    kombinasi = [
-        (pohon, daun) for pohon in KANDIDAT_POHON for daun in KANDIDAT_DAUN
-        if (pohon, daun) != (POHON_AWAL, DAUN_AWAL)
-    ]
-    for fold, ((latih, validasi), urutan) in enumerate(zip(lipatan, peringkat, strict=True), start=1):
-        fitur = list(x.columns) if jumlah == x.shape[1] else urutan[:jumlah]
+def validasi_parameter(x, y, lipatan):
+    fitur = list(FITUR_APLIKASI)
+    hasil = []
+    kombinasi = [(pohon, daun) for pohon in KANDIDAT_POHON for daun in KANDIDAT_DAUN]
+    for fold, (latih, validasi) in enumerate(lipatan, start=1):
         for pohon, daun in kombinasi:
             _, metrik = ukur_fit(x, y, latih, validasi, fitur, pohon, daun)
-            hasil.append(dict(metrik, fitur=jumlah, fold=fold, n_estimators=pohon, min_samples_leaf=daun))
+            hasil.append(dict(metrik, fold=fold, n_estimators=pohon, min_samples_leaf=daun))
         print(f"Tuning parameter · fold {fold}/{len(lipatan)}", flush=True)
     return pd.DataFrame(hasil)
 
@@ -206,24 +213,19 @@ def bandingkan_konfigurasi(x, y, grup):
         bagian for ulangan in range(ULANGAN)
         for bagian in buat_split(x, y, grup, SEED + 1 + ulangan)
     ]
-    cv_fitur, peringkat = validasi_jumlah_fitur(x, y, lipatan)
+    cv_fitur = validasi_jumlah_fitur(x, y, lipatan)
     ringkasan_fitur = ringkas_cv(cv_fitur, "fitur")
-    skor = ringkasan_fitur["balanced_accuracy"]
-    jumlah = int(skor[skor >= skor.max() - TOLERANSI_BALANCED_ACCURACY].index.min())
-    cv_parameter = validasi_parameter(x, y, lipatan, peringkat, jumlah, cv_fitur)
+    cv_parameter = validasi_parameter(x, y, lipatan)
     ringkasan_parameter = ringkas_cv(cv_parameter, ["n_estimators", "min_samples_leaf"])
     pohon, daun = max(
         ringkasan_parameter.index,
         key=lambda k: (ringkasan_parameter.loc[k, "balanced_accuracy"], -k[0], k[1]),
     )
-    return ringkasan_fitur, ringkasan_parameter, jumlah, int(pohon), int(daun)
+    return ringkasan_fitur, ringkasan_parameter, int(pohon), int(daun)
 
 
-def latih_model_akhir(x_latih, y_latih, jumlah, pohon, daun):
-    fitur = list(x_latih.columns)
-    if jumlah < len(fitur):
-        pemeringkat = buat_model(fitur, POHON_AWAL, DAUN_AWAL).fit(x_latih, y_latih)
-        fitur = list(kepentingan_fitur(pemeringkat).index[:jumlah])
+def latih_model_akhir(x_latih, y_latih, pohon, daun):
+    fitur = list(FITUR_APLIKASI)
     return buat_model(fitur, pohon, daun).fit(x_latih[fitur], y_latih)
 
 
@@ -283,14 +285,13 @@ def format_cv(ringkasan):
     return tabel
 
 
-def kesimpulan(ringkasan_fitur, paket, confusion):
-    jumlah = len(paket["features"])
-    skor = ringkasan_fitur["balanced_accuracy"]
+def kesimpulan(ringkasan_parameter, paket, confusion):
+    param = paket["parameter"]
+    skor = ringkasan_parameter.loc[(param["n_estimators"], param["min_samples_leaf"]), "balanced_accuracy"]
     metrik = paket["metrik_testing"]
     return (
-        f"{jumlah} dari {skor.index.max()} fitur terpilih "
-        f"dengan balanced accuracy CV {100*skor.loc[jumlah]:.2f}%, berselisih "
-        f"{100*(skor.max() - skor.loc[jumlah]):.2f} poin persentase dari skor tertinggi. "
+        f"Model memakai {len(paket['features'])} fitur sesuai daftar input aplikasi "
+        f"dan memperoleh balanced accuracy CV {100*skor:.2f}%. "
         f"Pada uji terpisah, balanced accuracy mencapai {100*metrik['balanced_accuracy']:.2f}%. "
         f"Model mendeteksi {confusion[0, 0]} dari {confusion[0].sum()} kasus tidak lulus "
         f"(recall {100*metrik['recall_risiko']:.2f}%), dengan {confusion[0, 1]} kasus terlewat "
@@ -312,14 +313,14 @@ def jadikan_laporan(ringkasan_fitur, ringkasan_parameter, paket, baseline, confu
         f"Pengembangan {len(latih)} baris, {grup.iloc[latih].nunique()} mahasiswa.",
         f"Uji terpisah {len(uji)} baris, {grup.iloc[uji].nunique()} mahasiswa.",
         f"Validasi silang {LIPATAN} fold × {ULANGAN} ulangan, dengan stratifikasi dan pengelompokan ID mahasiswa.",
-        "Peringkat fitur dan preprocessing dipelajari pada data latih setiap fold.",
+        "Preprocessing dan peringkat untuk eksperimen pembanding dipelajari pada data latih setiap fold.",
         "",
-        f"Seleksi jumlah fitur ({POHON_AWAL} pohon, min_samples_leaf={DAUN_AWAL})",
-        f"Pilih jumlah fitur terkecil dalam {100*TOLERANSI_BALANCED_ACCURACY:.1f} poin persentase dari skor terbaik.",
+        f"Perbandingan jumlah fitur berdasarkan peringkat ({POHON_AWAL} pohon, min_samples_leaf={DAUN_AWAL})",
+        f"Model akhir memakai {len(fitur)} kolom tetap dari daftar input aplikasi.",
         format_cv(ringkasan_fitur).to_string(),
         "Waktu fit adalah rerata per fold untuk pipeline kandidat, di luar tahap pemeringkatan fitur.",
         "",
-        f"Tuning parameter pada {len(fitur)} fitur terpilih, dengan ranking dan fold yang sama",
+        f"Tuning parameter pada {len(fitur)} kolom input aplikasi, pada fold yang sama",
         format_cv(ringkasan_parameter).to_string(),
         f"Model akhir · {param['n_estimators']} pohon · min_samples_leaf={param['min_samples_leaf']}.",
         "",
@@ -330,7 +331,7 @@ def jadikan_laporan(ringkasan_fitur, ringkasan_parameter, paket, baseline, confu
         str(confusion),
         "",
         "Kesimpulan",
-        kesimpulan(ringkasan_fitur, paket, confusion),
+        kesimpulan(ringkasan_parameter, paket, confusion),
         "Evaluasi mengukur generalisasi ke mahasiswa lain dalam dataset yang sama.",
         "",
         "Kolom input dan definisi",
@@ -348,7 +349,7 @@ def jadikan_laporan(ringkasan_fitur, ringkasan_parameter, paket, baseline, confu
         "Jalankan dengan versi paket di requirements-modeling.txt untuk mereproduksi model.",
         "",
     ]
-    return "\n".join(isi.rstrip() for isi in baris)
+    return "\n".join(isi.rstrip() for blok in baris for isi in blok.split("\n"))
 
 
 def simpan_hasil(folder, paket, x_uji, y_uji, ringkasan_fitur, ringkasan_parameter, y, grup, latih, uji):
@@ -386,8 +387,8 @@ def main():
     data = pd.read_csv(folder.parent / NAMA_CSV)
     x, y, grup, latih, uji = siapkan_data(data)
     x_latih, y_latih = x.iloc[latih], y.iloc[latih]
-    cv_fitur, cv_parameter, jumlah, pohon, daun = bandingkan_konfigurasi(x_latih, y_latih, grup.iloc[latih])
-    model = latih_model_akhir(x_latih, y_latih, jumlah, pohon, daun)
+    cv_fitur, cv_parameter, pohon, daun = bandingkan_konfigurasi(x_latih, y_latih, grup.iloc[latih])
+    model = latih_model_akhir(x_latih, y_latih, pohon, daun)
     metrik, _, _ = evaluasi_model(model, x.iloc[uji][list(model.feature_names_in_)], y.iloc[uji])
     paket = buat_paket(model, x_latih, y_latih, metrik)
     laporan, _, _, _ = simpan_hasil(folder, paket, x.iloc[uji], y.iloc[uji], cv_fitur, cv_parameter, y, grup, latih, uji)
