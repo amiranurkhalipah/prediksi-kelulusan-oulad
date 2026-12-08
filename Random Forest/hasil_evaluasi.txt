@@ -1,62 +1,71 @@
 Random Forest untuk prediksi kelulusan mata kuliah
 
-Data OULAD hari ke-120 · 24777 baris · 22849 mahasiswa
+OULAD hari ke-120 · 24777 baris · 22849 mahasiswa
 Target 0 = tidak lulus (Fail/Withdrawn), 1 = lulus (Pass/Distinction).
-Kolom final_result dan id_student dikeluarkan dari fitur.
 Pengembangan 19822 baris, 18277 mahasiswa.
 Uji terpisah 4955 baris, 4572 mahasiswa.
-Pembagian data memakai kelompok ID mahasiswa dengan stratifikasi kelas.
-Validasi pada data pengembangan memakai 5 fold × 3 ulangan.
-Peringkat fitur dihitung dengan Random Forest pada bagian latih setiap fold.
-Bobot kategori hasil one-hot dijumlahkan kembali per fitur asal.
+Validasi silang 5 fold × 3 ulangan, dengan stratifikasi dan pengelompokan ID mahasiswa.
+Peringkat fitur dan preprocessing dipelajari pada data latih setiap fold.
 
-Rata-rata validasi silang (%)
-  Fitur  Min daun  Akurasi  Balanced acc ± SD  Recall risiko  ROC-AUC
-     12         2    82.53     79.97 ± 0.61           69.39    88.60
-     12         6    82.31     80.42 ± 0.51           72.63    88.94
-     20         2    82.73     80.19 ± 0.51           69.67    88.98
-     20         6    82.63     80.79 ± 0.52           73.18    89.24
-     46         2    82.96     80.41 ± 0.57           69.88    89.32
-     46         6    82.65     80.79 ± 0.57           73.10    89.40
+Seleksi jumlah fitur (120 pohon, min_samples_leaf=6)
+Pilih jumlah fitur terkecil dalam 0.5 poin persentase dari skor terbaik.
+      Balanced acc ± SD (%)  Akurasi (%)  Recall risiko (%)  ROC-AUC (%)  Fit (detik/fold)
+fitur
+8              80.32 ± 0.47        82.13              72.87        88.68             0.413
+10             80.47 ± 0.45        82.29              72.90        88.86             0.527
+12             80.42 ± 0.51        82.31              72.63        88.94             0.543
+20             80.79 ± 0.52        82.63              73.18        89.24             0.705
+46             80.79 ± 0.57        82.65              73.10        89.40             0.712
+Waktu fit adalah rerata per fold untuk pipeline kandidat, di luar tahap pemeringkatan fitur.
 
-Model terpilih memakai 12 fitur, 120 pohon, dan min_samples_leaf=6.
-Pemilihan mengutamakan model dengan fitur paling sedikit dalam selisih
-0.5 poin persentase dari balanced accuracy CV tertinggi.
+Tuning parameter pada 8 fitur terpilih, dengan ranking dan fold yang sama
+                              Balanced acc ± SD (%)  Akurasi (%)  Recall risiko (%)  ROC-AUC (%)  Fit (detik/fold)
+n_estimators min_samples_leaf
+80           2                         79.91 ± 0.51        82.37              69.71        88.30             0.292
+             6                         80.33 ± 0.56        82.12              72.93        88.64             0.264
+120          2                         79.96 ± 0.57        82.42              69.80        88.42             0.419
+             6                         80.32 ± 0.47        82.13              72.87        88.68             0.413
+160          2                         80.06 ± 0.50        82.53              69.82        88.47             0.553
+             6                         80.41 ± 0.53        82.21              72.98        88.69             0.520
+Model akhir · 160 pohon · min_samples_leaf=6.
 
-Hasil pada data uji terpisah (%)
-  Metrik               Random Forest  Baseline kelas mayoritas
-  balanced_accuracy            80.22                   50.00
-  akurasi                      82.12                   62.10
-  precision_risiko             78.74                    0.00
-  recall_risiko                72.36                    0.00
-  f1_risiko                    75.42                    0.00
-  roc_auc                      88.30                   50.00
+Hasil data uji terpisah
+                   Random Forest (%)  Baseline mayoritas (%)
+balanced_accuracy              80.19                   50.00
+accuracy                       82.16                   62.10
+precision_risiko               79.03                    0.00
+recall_risiko                  72.04                    0.00
+f1_risiko                      75.38                    0.00
+f1_lulus                       86.01                   76.62
+roc_auc                        88.07                   50.00
 
-Confusion matrix Random Forest
-                      Prediksi tidak lulus   Prediksi lulus
-  Aktual tidak lulus                  1359             519
-  Aktual lulus                         367            2710
+Confusion matrix (baris aktual, kolom prediksi; urutan tidak lulus, lulus)
+[[1353  525]
+ [ 359 2718]]
 
-Input model sesuai urutan kolom berikut
-  rasio_pengumpulan_tugas: angka
-  klik_hari_91_120: angka
-  nilai_tugas_terbobot: angka
-  rata_rata_nilai_tugas: angka
-  hari_terakhir_aktif: angka
-  klik_hari_61_90: angka
-  hari_aktif: angka
-  rata_rata_keterlambatan: angka
-  jumlah_tugas_dikumpulkan: angka
-  total_klik: angka
-  klik_hari_31_60: angka
-  klik_forumng: angka
+Kesimpulan
+8 dari 46 fitur terpilih dengan balanced accuracy CV 80.32%, berselisih 0.47 poin persentase dari skor tertinggi. Pada uji terpisah, balanced accuracy mencapai 80.19%. Model mendeteksi 1353 dari 1878 kasus tidak lulus (recall 72.04%), dengan 525 kasus terlewat dan 359 peringatan keliru.
+Evaluasi mengukur generalisasi ke mahasiswa lain dalam dataset yang sama.
 
-Berkas random_forest.sav berisi pipeline scikit-learn dengan preprocessing terpasang.
-Muat dengan joblib.load, lalu berikan DataFrame berisi kolom input di atas.
-Kolom probabilitas untuk risiko tidak lulus mengikuti kelas 0 pada model.classes_.
-Model dilatih pada data pengembangan dan disimpan setelah dievaluasi pada data uji.
-Evaluasi ini mengukur generalisasi ke mahasiswa lain dalam dataset yang sama.
+Kolom input dan definisi
+  rasio_pengumpulan_tugas: Proporsi tugas yang dikumpulkan terhadap tugas jatuh tempo, pada skala 0–1.
+  klik_hari_91_120: Jumlah klik LMS dari hari ke-91 hingga ke-120.
+  nilai_tugas_terbobot: Rerata nilai tugas yang memperhitungkan bobot penilaian, pada skala 0–100.
+  rata_rata_nilai_tugas: Rerata nilai tugas yang dikumpulkan, pada skala 0–100.
+  hari_terakhir_aktif: Hari terakhir dengan aktivitas di LMS, dihitung dari awal kuliah.
+  klik_hari_61_90: Jumlah klik LMS dari hari ke-61 hingga ke-90.
+  hari_aktif: Banyaknya hari dengan aktivitas LMS hingga hari ke-120.
+  rata_rata_keterlambatan: Rerata selisih hari pengumpulan terhadap tenggat, negatif jika lebih awal.
 
-Versi scikit-learn 1.9.1, pandas 3.1.2, NumPy 2.5.5, joblib 1.6.0.
-Jalankan ulang dari folder induk dengan python3.14 "Random Forest/latih_random_forest.py".
-Gunakan versi paket pemodelan di requirements-modeling.txt.
+Dua contoh hasil prediksi dari model yang dimuat ulang
+                prediksi  P(tidak_lulus)  P(lulus)
+tidak_lulus  tidak_lulus          0.9065    0.0935
+lulus              lulus          0.1396    0.8604
+Contoh diambil dari data pengembangan tanpa ID mahasiswa. Nilai input tersedia di paket model.
+
+model_random_forest.sav: paket untuk loader yang membaca loaded['model'] dan loaded['features'].
+random_forest.sav: pipeline untuk loader yang memanggil joblib.load(...).predict(...).
+Kolom probabilitas mengikuti urutan model.classes_. Metrik f1 pada paket memakai kelas lulus.
+
+scikit-learn 1.9.1, pandas 3.1.2, NumPy 2.5.5, joblib 1.6.0.
+Jalankan dengan versi paket di requirements-modeling.txt untuk mereproduksi model.
